@@ -53,7 +53,7 @@ export default function LoginPage() {
             Inventory Control
           </h1>
           <p className="text-slate-500 text-sm mt-2">
-            Login khusus Administrator
+            Username: admin | Password: admin123
           </p>
         </div>
 
