@@ -235,7 +235,7 @@ export default function Dashboard() {
             <Warehouse size={25} />
           </div>
           <div>
-            <h1 className="font-bold text-lg">data stock</h1>
+            <h1 className="font-bold text-lg">Data stock</h1>
             <p className="text-xs text-slate-400">Inventory Control</p>
           </div>
         </div>
@@ -270,10 +270,10 @@ export default function Dashboard() {
         <div className="mt-auto p-5">
           <div className="bg-blue-50 rounded-xl p-4">
             <p className="font-semibold text-sm text-blue-800">
-              Inventory Control
+              Sistem Pengelolaan Persediaan Gudang 
             </p>
             <p className="text-xs text-blue-600 mt-1">
-              Sistem pengelolaan persediaan gudang.
+              Kelompok 1 ML1C
             </p>
           </div>
           <p className="text-xs text-slate-400 mt-5 text-center">
@@ -287,7 +287,7 @@ export default function Dashboard() {
           <div>
             <h2 className="text-2xl font-bold">Dashboard</h2>
             <p className="text-sm text-slate-500 mt-1">
-              Selamat datang di Inventory Control System
+              Pendataan Stock
             </p>
           </div>
 
