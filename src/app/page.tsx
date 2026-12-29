@@ -14,10 +14,9 @@ import {
   Users,
   Search,
   Bell,
-  ArrowUpRight,
-  ArrowDownRight,
   AlertTriangle,
   ScanLine,
+  LogOut,
 } from "lucide-react";
 
 import {
@@ -71,6 +70,17 @@ export default function Dashboard() {
   const [totalOut, setTotalOut] = useState(0);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+
+  async function handleLogout() {
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      alert("Gagal logout: " + error.message);
+      return;
+    }
+
+    window.location.href = "/login";
+  }
 
   async function fetchDashboard() {
     setLoading(true);
@@ -212,32 +222,14 @@ export default function Dashboard() {
   );
 
   const stats = [
-    {
-      title: "Total Produk",
-      value: products.length,
-      icon: Package,
-    },
-    {
-      title: "Total Stok",
-      value: totalStock,
-      icon: Warehouse,
-    },
-    {
-      title: "Barang Masuk",
-      value: totalIn,
-      icon: PackagePlus,
-    },
-    {
-      title: "Barang Keluar",
-      value: totalOut,
-      icon: PackageMinus,
-    },
+    { title: "Total Produk", value: products.length, icon: Package },
+    { title: "Total Stok", value: totalStock, icon: Warehouse },
+    { title: "Barang Masuk", value: totalIn, icon: PackagePlus },
+    { title: "Barang Keluar", value: totalOut, icon: PackageMinus },
   ];
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 flex">
-
-      {/* SIDEBAR */}
       <aside className="hidden md:flex w-64 bg-white border-r border-slate-200 flex-col fixed h-screen">
         <div className="px-6 py-7 flex items-center gap-3">
           <div className="bg-blue-600 p-2 rounded-xl text-white">
@@ -245,9 +237,7 @@ export default function Dashboard() {
           </div>
           <div>
             <h1 className="font-bold text-lg">StockMaster</h1>
-            <p className="text-xs text-slate-400">
-              Inventory System
-            </p>
+            <p className="text-xs text-slate-400">Inventory System</p>
           </div>
         </div>
 
@@ -293,9 +283,7 @@ export default function Dashboard() {
         </div>
       </aside>
 
-      {/* MAIN */}
       <main className="flex-1 md:ml-64 p-5 md:p-8">
-
         <header className="flex flex-wrap items-center justify-between gap-4 mb-8">
           <div>
             <h2 className="text-2xl font-bold">Dashboard</h2>
@@ -322,10 +310,17 @@ export default function Dashboard() {
                 <p className="text-xs text-slate-400">Admin Gudang</p>
               </div>
             </div>
+
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 px-4 py-3 rounded-xl text-sm font-semibold transition"
+            >
+              <LogOut size={18} />
+              Logout
+            </button>
           </div>
         </header>
 
-        {/* SEARCH */}
         <div className="relative mb-7 max-w-md">
           <Search
             className="absolute left-4 top-3.5 text-slate-400"
@@ -340,7 +335,6 @@ export default function Dashboard() {
           />
         </div>
 
-        {/* STATISTICS */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-7">
           {stats.map((item) => {
             const Icon = item.icon;
@@ -351,14 +345,11 @@ export default function Dashboard() {
                 className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm"
               >
                 <div className="flex items-center justify-between">
-                  <p className="text-sm text-slate-500">
-                    {item.title}
-                  </p>
+                  <p className="text-sm text-slate-500">{item.title}</p>
                   <div className="bg-slate-100 p-2.5 rounded-xl">
                     <Icon size={21} className="text-blue-600" />
                   </div>
                 </div>
-
                 <h3 className="text-3xl font-bold mt-4">
                   {loading ? "..." : item.value.toLocaleString("id-ID")}
                 </h3>
@@ -370,14 +361,10 @@ export default function Dashboard() {
           })}
         </div>
 
-        {/* CHART AND LOW STOCK */}
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 mb-7">
-
           <section className="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
             <div className="mb-6">
-              <h3 className="font-bold text-lg">
-                Pergerakan Stok
-              </h3>
+              <h3 className="font-bold text-lg">Pergerakan Stok</h3>
               <p className="text-xs text-slate-400 mt-1">
                 Aktivitas barang masuk dan keluar selama 7 hari terakhir
               </p>
@@ -415,9 +402,7 @@ export default function Dashboard() {
 
             <div className="space-y-5">
               {loading ? (
-                <p className="text-sm text-slate-400">
-                  Memuat data...
-                </p>
+                <p className="text-sm text-slate-400">Memuat data...</p>
               ) : lowStock.length === 0 ? (
                 <p className="text-sm text-slate-400">
                   Tidak ada stok menipis.
@@ -430,9 +415,7 @@ export default function Dashboard() {
                   >
                     <div className="flex justify-between gap-2">
                       <div>
-                        <p className="font-medium text-sm">
-                          {item.name}
-                        </p>
+                        <p className="font-medium text-sm">{item.name}</p>
                         <p className="text-xs text-slate-400 mt-1">
                           {item.code}
                         </p>
@@ -471,13 +454,10 @@ export default function Dashboard() {
           </section>
         </div>
 
-        {/* TRANSACTIONS */}
         <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
           <div className="flex justify-between items-center mb-5">
             <div>
-              <h3 className="font-bold text-lg">
-                Transaksi Terbaru
-              </h3>
+              <h3 className="font-bold text-lg">Transaksi Terbaru</h3>
               <p className="text-xs text-slate-400 mt-1">
                 Riwayat aktivitas gudang
               </p>
@@ -552,7 +532,6 @@ export default function Dashboard() {
           </div>
         </section>
 
-        {/* QUICK SCAN */}
         <div className="mt-7 bg-blue-600 text-white rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h3 className="text-lg font-bold">Inventory Scanner</h3>
