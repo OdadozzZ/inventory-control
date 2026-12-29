@@ -235,7 +235,7 @@ export default function Dashboard() {
             <Warehouse size={25} />
           </div>
           <div>
-            <h1 className="font-bold text-lg">Kelompok 1</h1>
+            <h1 className="font-bold text-lg">data stock</h1>
             <p className="text-xs text-slate-400">Inventory Control</p>
           </div>
         </div>
