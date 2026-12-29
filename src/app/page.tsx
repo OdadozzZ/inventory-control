@@ -88,16 +88,17 @@ export default function Dashboard() {
       await Promise.all([
         supabase
           .from("products")
-          .select("id, code, name, stock, min_stock, unit"),
+          .select("id, code, name, stock, min_stock, unit")
+          .eq("is_deleted", false),
 
         supabase
           .from("stock_in")
-          .select("id, quantity, created_at, products(name, unit)")
+          .select("id, product_id, quantity, created_at, products(name, unit)")
           .order("created_at", { ascending: false }),
 
         supabase
           .from("stock_out")
-          .select("id, quantity, created_at, products(name, unit)")
+          .select("id, product_id, quantity, created_at, products(name, unit)")
           .order("created_at", { ascending: false }),
       ]);
 
@@ -116,8 +117,18 @@ export default function Dashboard() {
     }
 
     const productData = (productResult.data || []) as Product[];
-    const stockIns = stockInResult.data || [];
-    const stockOuts = stockOutResult.data || [];
+
+    const activeProductIds = new Set(
+      productData.map((product) => product.id)
+    );
+
+    const stockIns = (stockInResult.data || []).filter(
+      (item) => activeProductIds.has(item.product_id)
+    );
+
+    const stockOuts = (stockOutResult.data || []).filter(
+      (item) => activeProductIds.has(item.product_id)
+    );
 
     setProducts(productData);
 
@@ -270,7 +281,7 @@ export default function Dashboard() {
         <div className="mt-auto p-5">
           <div className="bg-blue-50 rounded-xl p-4">
             <p className="font-semibold text-sm text-blue-800">
-              Sistem Pengelolaan Persediaan Gudang 
+              Sistem Pengelolaan Persediaan Gudang
             </p>
             <p className="text-xs text-blue-600 mt-1">
               Kelompok 1 ML1C

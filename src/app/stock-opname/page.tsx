@@ -9,7 +9,6 @@ import {
   ArrowLeft,
   RefreshCw,
   CheckCircle2,
-  AlertTriangle,
 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 
@@ -23,6 +22,7 @@ type Product = {
 
 type Opname = {
   id: number;
+  product_id: number;
   system_stock: number;
   physical_stock: number;
   difference: number;
@@ -60,12 +60,14 @@ export default function StockOpnamePage() {
       supabase
         .from("products")
         .select("id, code, name, stock, unit")
+        .eq("is_deleted", false)
         .order("name"),
 
       supabase
         .from("stock_opname")
         .select(`
           id,
+          product_id,
           system_stock,
           physical_stock,
           difference,
@@ -78,19 +80,33 @@ export default function StockOpnamePage() {
 
     if (productResult.error) {
       setMessage("Gagal mengambil produk: " + productResult.error.message);
+      setProducts([]);
+      setHistory([]);
       setLoading(false);
       return;
     }
 
     if (historyResult.error) {
       setMessage("Gagal mengambil riwayat: " + historyResult.error.message);
+      setProducts(productResult.data || []);
+      setHistory([]);
       setLoading(false);
       return;
     }
 
-    setProducts((productResult.data || []) as Product[]);
+    const activeProducts = productResult.data || [];
+    setProducts(activeProducts);
 
-    const formattedHistory: Opname[] = (historyResult.data || []).map(
+    // Ambil hanya riwayat dari produk yang belum dihapus.
+    const activeProductIds = new Set(
+      activeProducts.map((product) => product.id)
+    );
+
+    const visibleHistory = (historyResult.data || []).filter(
+      (item) => activeProductIds.has(item.product_id)
+    );
+
+    const formattedHistory: Opname[] = visibleHistory.map(
       (item: any) => {
         const product = Array.isArray(item.products)
           ? item.products[0]
@@ -98,12 +114,13 @@ export default function StockOpnamePage() {
 
         return {
           id: item.id,
+          product_id: item.product_id,
           system_stock: item.system_stock,
           physical_stock: item.physical_stock,
           difference: item.difference,
           notes: item.notes,
           created_at: item.created_at,
-          productName: product?.name || "Produk dihapus",
+          productName: product?.name || "-",
           productCode: product?.code || "-",
           unit: product?.unit || "",
         };
@@ -111,6 +128,7 @@ export default function StockOpnamePage() {
     );
 
     setHistory(formattedHistory);
+    setMessage("");
     setLoading(false);
   }
 
@@ -161,7 +179,9 @@ export default function StockOpnamePage() {
     setSelectedId("");
     setPhysicalStock("");
     setNotes("");
-    setMessage("Stock Opname berhasil disimpan dan stok produk telah diperbarui.");
+    setMessage(
+      "Stock Opname berhasil disimpan dan stok produk telah diperbarui."
+    );
 
     await fetchData();
     setSaving(false);
@@ -177,6 +197,7 @@ export default function StockOpnamePage() {
   });
 
   const totalOpname = history.length;
+
   const adjustedItems = history.filter(
     (item) => item.difference !== 0
   ).length;
@@ -193,7 +214,6 @@ export default function StockOpnamePage() {
           Kembali ke Dashboard
         </a>
 
-        {/* HEADER */}
         <header className="flex items-center gap-4 mb-8">
           <div className="bg-blue-100 text-blue-600 p-4 rounded-2xl">
             <Warehouse size={30} />
@@ -207,7 +227,6 @@ export default function StockOpnamePage() {
           </div>
         </header>
 
-        {/* SUMMARY */}
         <section className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-7">
           <div className="bg-white border border-slate-200 rounded-2xl p-5">
             <p className="text-sm text-slate-500">
@@ -217,7 +236,7 @@ export default function StockOpnamePage() {
               {loading ? "..." : totalOpname}
             </h2>
             <p className="text-xs text-slate-400 mt-2">
-              Seluruh riwayat Stock Opname
+              Seluruh riwayat Stock Opname produk aktif
             </p>
           </div>
 
@@ -234,7 +253,6 @@ export default function StockOpnamePage() {
           </div>
         </section>
 
-        {/* FORM */}
         <section className="bg-white border border-slate-200 rounded-2xl p-6 mb-7">
           <h2 className="text-lg font-bold mb-6">
             Form Pemeriksaan Stok
@@ -251,6 +269,7 @@ export default function StockOpnamePage() {
                 onChange={(e) => setSelectedId(e.target.value)}
                 className="w-full border border-slate-300 rounded-xl p-3 text-sm bg-white"
                 required
+                disabled={loading}
               >
                 <option value="">-- Pilih Barang --</option>
                 {products.map((product) => (
@@ -289,7 +308,8 @@ export default function StockOpnamePage() {
               />
             </div>
 
-            {selectedProduct && physicalStock !== "" &&
+            {selectedProduct &&
+              physicalStock !== "" &&
               Number.isInteger(Number(physicalStock)) &&
               Number(physicalStock) >= 0 && (
                 <div className="rounded-xl p-4 bg-slate-50">
@@ -351,7 +371,6 @@ export default function StockOpnamePage() {
           </form>
         </section>
 
-        {/* HISTORY */}
         <section className="bg-white border border-slate-200 rounded-2xl p-6">
           <div className="flex flex-wrap justify-between items-center gap-3 mb-5">
             <div className="flex items-center gap-3">

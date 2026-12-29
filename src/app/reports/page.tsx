@@ -46,12 +46,14 @@ export default function ReportsPage() {
       await Promise.all([
         supabase
           .from("products")
-          .select("id, stock"),
+          .select("id, stock")
+          .eq("is_deleted", false),
 
         supabase
           .from("stock_in")
           .select(`
             id,
+            product_id,
             quantity,
             notes,
             created_at,
@@ -64,6 +66,7 @@ export default function ReportsPage() {
           .from("stock_out")
           .select(`
             id,
+            product_id,
             quantity,
             notes,
             destination,
@@ -91,8 +94,15 @@ export default function ReportsPage() {
     }
 
     const products = productsResult.data || [];
-    const stockIns = stockInResult.data || [];
-    const stockOuts = stockOutResult.data || [];
+    const activeProductIds = new Set(products.map((p) => p.id));
+
+    const stockIns = (stockInResult.data || []).filter((item) =>
+      activeProductIds.has(item.product_id)
+    );
+
+    const stockOuts = (stockOutResult.data || []).filter((item) =>
+      activeProductIds.has(item.product_id)
+    );
 
     setTotalProducts(products.length);
     setTotalStock(
@@ -159,7 +169,7 @@ export default function ReportsPage() {
   }
 
   useEffect(() => {
-    fetchReports();
+    void fetchReports();
   }, []);
 
   function formatDate(date: string) {
@@ -216,7 +226,6 @@ export default function ReportsPage() {
   return (
     <main className="min-h-screen bg-slate-50 p-5 md:p-8 text-slate-800">
       <div className="max-w-7xl mx-auto">
-
         <a
           href="/"
           className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-blue-600 mb-6"
@@ -225,7 +234,6 @@ export default function ReportsPage() {
           Kembali ke Dashboard
         </a>
 
-        {/* HEADER */}
         <header className="flex flex-wrap items-center justify-between gap-4 mb-8">
           <div className="flex items-center gap-4">
             <div className="bg-blue-100 text-blue-600 p-4 rounded-2xl">
@@ -266,7 +274,6 @@ export default function ReportsPage() {
           </div>
         )}
 
-        {/* SUMMARY */}
         <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-7">
           {[
             {
@@ -310,9 +317,7 @@ export default function ReportsPage() {
                 className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm"
               >
                 <div className="flex justify-between items-center">
-                  <p className="text-sm text-slate-500">
-                    {item.title}
-                  </p>
+                  <p className="text-sm text-slate-500">{item.title}</p>
                   <div className={`${item.bg} ${item.color} p-3 rounded-xl`}>
                     <Icon size={21} />
                   </div>
@@ -330,7 +335,6 @@ export default function ReportsPage() {
           })}
         </section>
 
-        {/* AKTIVITAS */}
         <section className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-7">
           <div className="bg-white border border-slate-200 rounded-2xl p-6">
             <div className="flex items-center gap-3">
@@ -365,16 +369,13 @@ export default function ReportsPage() {
           </div>
         </section>
 
-        {/* RIWAYAT */}
         <section className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
           <div className="flex items-center gap-3 mb-6">
             <ClipboardList className="text-blue-600" />
             <div>
-              <h2 className="text-lg font-bold">
-                Riwayat Transaksi
-              </h2>
+              <h2 className="text-lg font-bold">Riwayat Transaksi</h2>
               <p className="text-xs text-slate-400 mt-1">
-                Seluruh aktivitas barang masuk dan keluar.
+                Aktivitas transaksi dari barang yang masih aktif.
               </p>
             </div>
           </div>
@@ -416,9 +417,7 @@ export default function ReportsPage() {
                       </td>
 
                       <td className="p-3">
-                        <p className="font-semibold">
-                          {item.productName}
-                        </p>
+                        <p className="font-semibold">{item.productName}</p>
                         <p className="text-xs text-slate-400">
                           {item.productCode}
                         </p>
@@ -441,9 +440,7 @@ export default function ReportsPage() {
                         {item.quantity} {item.unit}
                       </td>
 
-                      <td className="p-3 text-slate-500">
-                        {item.detail}
-                      </td>
+                      <td className="p-3 text-slate-500">{item.detail}</td>
 
                       <td className="p-3 whitespace-nowrap text-slate-500">
                         {formatDate(item.created_at)}
@@ -457,7 +454,7 @@ export default function ReportsPage() {
         </section>
 
         <p className="text-xs text-slate-400 text-center mt-6">
-          Laporan berdasarkan data transaksi yang tersimpan di database.
+          Laporan berdasarkan data transaksi barang yang masih aktif.
         </p>
       </div>
     </main>

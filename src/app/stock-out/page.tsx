@@ -1,6 +1,7 @@
 
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   PackageMinus,
@@ -21,6 +22,7 @@ type Product = {
 
 type Transaction = {
   id: number;
+  product_id: number;
   quantity: number;
   destination: string;
   notes: string | null;
@@ -37,7 +39,7 @@ export default function StockOutPage() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
 
   const [selectedId, setSelectedId] = useState("");
-  const [quantity, setQuantity] = useState("");
+  const [quantity, setQuantity] = useState("0");
   const [destination, setDestination] = useState("");
   const [notes, setNotes] = useState("");
 
@@ -53,12 +55,14 @@ export default function StockOutPage() {
       supabase
         .from("products")
         .select("id, code, name, stock, unit")
+        .eq("is_deleted", false)
         .order("name"),
 
       supabase
         .from("stock_out")
         .select(`
           id,
+          product_id,
           quantity,
           destination,
           notes,
@@ -70,23 +74,33 @@ export default function StockOutPage() {
 
     if (productResult.error) {
       alert("Gagal mengambil produk: " + productResult.error.message);
+      setProducts([]);
+      setTransactions([]);
     } else {
-      setProducts(productResult.data || []);
-    }
+      const activeProducts = productResult.data || [];
+      setProducts(activeProducts);
 
-    if (transactionResult.error) {
-      alert("Gagal mengambil riwayat: " + transactionResult.error.message);
-    } else {
-      const formattedData = (transactionResult.data || []).map(
-        (item: any) => ({
+      const activeProductIds = new Set(
+        activeProducts.map((product) => product.id)
+      );
+
+      if (transactionResult.error) {
+        alert("Gagal mengambil riwayat: " + transactionResult.error.message);
+        setTransactions([]);
+      } else {
+        const visibleTransactions = (transactionResult.data || []).filter(
+          (item) => activeProductIds.has(item.product_id)
+        );
+
+        const formattedData = visibleTransactions.map((item: any) => ({
           ...item,
           products: Array.isArray(item.products)
             ? item.products[0] || null
             : item.products,
-        })
-      );
+        }));
 
-      setTransactions(formattedData as unknown as Transaction[]);
+        setTransactions(formattedData as Transaction[]);
+      }
     }
 
     setLoading(false);
@@ -153,7 +167,7 @@ export default function StockOutPage() {
     setIsError(false);
 
     setSelectedId("");
-    setQuantity("");
+    setQuantity("0");
     setDestination("");
     setNotes("");
 
@@ -166,15 +180,15 @@ export default function StockOutPage() {
   );
 
   return (
-    <main className="min-h-screen bg-slate-50 p-6 md:p-10">
-      <div className="mx-auto max-w-6xl">
-        <a
+    <main className="min-h-screen w-full bg-slate-50 p-5 md:p-8">
+  <div className="w-full">
+        <Link
           href="/"
-          className="mb-6 inline-flex items-center gap-2 text-sm text-slate-500 hover:text-blue-600"
+          className="mb-6 inline-flex items-center gap-2 text-sm text-slate-500 hover:text-blue-600 transition"
         >
           <ArrowLeft size={16} />
           Kembali ke Dashboard
-        </a>
+        </Link>
 
         <div className="mb-8 flex items-center gap-4">
           <div className="rounded-2xl bg-orange-100 p-4 text-orange-600">
@@ -248,6 +262,11 @@ export default function StockOutPage() {
                   min="1"
                   max={selectedProduct?.stock || undefined}
                   value={quantity}
+                  onFocus={() => {
+                    if (quantity === "0") {
+                      setQuantity("");
+                    }
+                  }}
                   onChange={(e) => setQuantity(e.target.value)}
                   placeholder="Masukkan jumlah barang"
                   className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500"
@@ -370,7 +389,7 @@ export default function StockOutPage() {
                   {transactions.map((item) => (
                     <tr key={item.id} className="border-b last:border-0">
                       <td className="p-3 font-medium text-slate-800">
-                        {item.products?.name || "Produk dihapus"}
+                        {item.products?.name || "-"}
                       </td>
 
                       <td className="p-3">

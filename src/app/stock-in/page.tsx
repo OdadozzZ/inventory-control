@@ -1,12 +1,14 @@
 
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   PackagePlus,
   Search,
   CheckCircle,
   ClipboardList,
+  ArrowLeft,
 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 
@@ -25,6 +27,7 @@ type Supplier = {
 
 type Transaction = {
   id: number;
+  product_id: number;
   quantity: number;
   notes: string | null;
   created_at: string;
@@ -44,7 +47,7 @@ export default function StockInPage() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
 
   const [selected, setSelected] = useState("");
-  const [quantity, setQuantity] = useState(1);
+  const [quantity, setQuantity] = useState("1");
   const [supplier, setSupplier] = useState("");
   const [notes, setNotes] = useState("");
   const [search, setSearch] = useState("");
@@ -60,6 +63,7 @@ export default function StockInPage() {
         supabase
           .from("products")
           .select("id, code, name, stock, unit")
+          .eq("is_deleted", false)
           .order("name"),
 
         supabase
@@ -71,6 +75,7 @@ export default function StockInPage() {
           .from("stock_in")
           .select(`
             id,
+            product_id,
             quantity,
             notes,
             created_at,
@@ -82,21 +87,25 @@ export default function StockInPage() {
 
     if (productResult.error) {
       alert("Gagal mengambil produk: " + productResult.error.message);
+      setProducts([]);
+      setTransactions([]);
     } else {
-      setProducts(productResult.data || []);
-    }
+      const activeProducts = productResult.data || [];
+      setProducts(activeProducts);
 
-    if (supplierResult.error) {
-      alert("Gagal mengambil supplier: " + supplierResult.error.message);
-    } else {
-      setSuppliers(supplierResult.data || []);
-    }
+      const activeProductIds = new Set(
+        activeProducts.map((product) => product.id)
+      );
 
-    if (transactionResult.error) {
-      alert("Gagal mengambil riwayat: " + transactionResult.error.message);
-    } else {
-      const formattedData = (transactionResult.data || []).map(
-        (item: any) => ({
+      if (transactionResult.error) {
+        alert("Gagal mengambil riwayat: " + transactionResult.error.message);
+        setTransactions([]);
+      } else {
+        const visibleTransactions = (transactionResult.data || []).filter(
+          (item) => activeProductIds.has(item.product_id)
+        );
+
+        const formattedData = visibleTransactions.map((item: any) => ({
           ...item,
           products: Array.isArray(item.products)
             ? item.products[0] || null
@@ -104,10 +113,16 @@ export default function StockInPage() {
           suppliers: Array.isArray(item.suppliers)
             ? item.suppliers[0] || null
             : item.suppliers,
-        })
-      );
+        }));
 
-      setTransactions(formattedData as unknown as Transaction[]);
+        setTransactions(formattedData as Transaction[]);
+      }
+    }
+
+    if (supplierResult.error) {
+      alert("Gagal mengambil supplier: " + supplierResult.error.message);
+    } else {
+      setSuppliers(supplierResult.data || []);
     }
 
     setLoading(false);
@@ -130,8 +145,10 @@ export default function StockInPage() {
   async function submitTransaction(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    if (!product || quantity <= 0) {
-      alert("Pilih barang dan masukkan jumlah yang benar.");
+    const amount = Number(quantity);
+
+    if (!product || !Number.isInteger(amount) || amount <= 0) {
+      alert("Pilih barang dan masukkan jumlah minimal 1.");
       return;
     }
 
@@ -139,7 +156,7 @@ export default function StockInPage() {
 
     const { error } = await supabase.rpc("record_stock_in", {
       p_product_id: product.id,
-      p_quantity: quantity,
+      p_quantity: amount,
       p_supplier_id: supplier ? Number(supplier) : null,
       p_notes: notes.trim() || null,
     });
@@ -154,7 +171,7 @@ export default function StockInPage() {
     alert("Barang masuk berhasil disimpan dan stok telah diperbarui!");
 
     setSelected("");
-    setQuantity(1);
+    setQuantity("1");
     setSupplier("");
     setNotes("");
     setSearch("");
@@ -164,6 +181,16 @@ export default function StockInPage() {
 
   return (
     <main className="min-h-screen bg-slate-50 p-5 md:p-8 text-slate-800">
+      <div className="mb-6">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-blue-600 transition"
+        >
+          <ArrowLeft size={16} />
+          Kembali ke Dashboard
+        </Link>
+      </div>
+
       <header className="mb-8">
         <div className="flex items-center gap-3">
           <div className="bg-emerald-100 text-emerald-600 p-3 rounded-xl">
@@ -270,9 +297,15 @@ export default function StockInPage() {
               <input
                 type="number"
                 min="1"
+                step="1"
                 required
                 value={quantity}
-                onChange={(e) => setQuantity(Number(e.target.value))}
+                onFocus={(e) => {
+                  if (e.currentTarget.value === "0") {
+                    setQuantity("");
+                  }
+                }}
+                onChange={(e) => setQuantity(e.target.value)}
                 className="w-full border rounded-xl p-3 outline-none focus:border-blue-500"
               />
             </div>
@@ -379,7 +412,7 @@ export default function StockInPage() {
               {transactions.map((t) => (
                 <tr key={t.id} className="border-t">
                   <td className="p-3 font-medium">
-                    {t.products?.name || "Produk dihapus"}
+                    {t.products?.name || "-"}
                   </td>
 
                   <td className="p-3">

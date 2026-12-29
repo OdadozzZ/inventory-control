@@ -1,6 +1,7 @@
 
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import {
@@ -14,6 +15,7 @@ import {
   AlertTriangle,
   Barcode,
   Boxes,
+  ArrowLeft,
 } from "lucide-react";
 
 type Product = {
@@ -27,14 +29,24 @@ type Product = {
   price: number;
 };
 
-const emptyProduct = {
+type ProductForm = {
+  sku: string;
+  name: string;
+  category: string;
+  quantity: string;
+  unit: string;
+  minStock: string;
+  price: string;
+};
+
+const emptyProduct: ProductForm = {
   sku: "",
   name: "",
   category: "ATK",
-  quantity: 0,
+  quantity: "0",
   unit: "Pcs",
-  minStock: 5,
-  price: 0,
+  minStock: "5",
+  price: "0",
 };
 
 export default function ProductsPage() {
@@ -45,15 +57,15 @@ export default function ProductsPage() {
   const [category, setCategory] = useState("Semua");
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [form, setForm] = useState(emptyProduct);
+  const [form, setForm] = useState<ProductForm>(emptyProduct);
 
-  // Mengambil data produk dari Supabase
   const loadProducts = useCallback(async () => {
     setLoading(true);
 
     const { data, error } = await supabase
       .from("products")
       .select("*")
+      .eq("is_deleted", false)
       .order("id", { ascending: false });
 
     if (error) {
@@ -62,7 +74,7 @@ export default function ProductsPage() {
       return;
     }
 
-   const formattedProducts: Product[] = (data || []).map((item: any) => ({
+    const formattedProducts: Product[] = (data || []).map((item: any) => ({
       id: item.id,
       sku: item.code,
       name: item.name,
@@ -81,7 +93,6 @@ export default function ProductsPage() {
     void loadProducts();
   }, [loadProducts]);
 
-  // Pencarian dan filter kategori
   const filteredProducts = products.filter((product) => {
     const matchesSearch =
       product.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -97,7 +108,6 @@ export default function ProductsPage() {
     (product) => product.quantity <= product.minStock
   ).length;
 
-  // Membuka form tambah barang
   const openAddModal = () => {
     setEditingId(null);
     setForm({
@@ -107,7 +117,6 @@ export default function ProductsPage() {
     setShowModal(true);
   };
 
-  // Membuka form edit barang
   const openEditModal = (product: Product) => {
     setEditingId(product.id);
 
@@ -115,25 +124,31 @@ export default function ProductsPage() {
       sku: product.sku,
       name: product.name,
       category: product.category,
-      quantity: product.quantity,
+      quantity: String(product.quantity),
       unit: product.unit,
-      minStock: product.minStock,
-      price: product.price,
+      minStock: String(product.minStock),
+      price: String(product.price),
     });
 
     setShowModal(true);
   };
 
-  // Menambah atau mengedit produk
-  const saveProduct = async (
-    e: React.FormEvent<HTMLFormElement>
-  ) => {
+  const saveProduct = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (saving) return;
 
     if (!form.name.trim() || !form.sku.trim()) {
       alert("Nama dan SKU barang wajib diisi.");
+      return;
+    }
+
+    if (
+      form.quantity === "" ||
+      form.minStock === "" ||
+      form.price === ""
+    ) {
+      alert("Semua kolom angka wajib diisi.");
       return;
     }
 
@@ -152,10 +167,10 @@ export default function ProductsPage() {
       code: form.sku.trim(),
       name: form.name.trim(),
       category: form.category,
-      stock: form.quantity,
+      stock: Number(form.quantity),
       unit: form.unit,
-      min_stock: form.minStock,
-      price: form.price,
+      min_stock: Number(form.minStock),
+      price: Number(form.price),
     };
 
     setSaving(true);
@@ -172,7 +187,10 @@ export default function ProductsPage() {
     } else {
       const result = await supabase
         .from("products")
-        .insert(productData);
+        .insert({
+          ...productData,
+          is_deleted: false,
+        });
 
       error = result.error;
     }
@@ -197,17 +215,16 @@ export default function ProductsPage() {
     await loadProducts();
   };
 
-  // Menghapus produk
   const deleteProduct = async (id: number) => {
     const confirmed = window.confirm(
-      "Apakah kamu yakin ingin menghapus barang ini?"
+      "Apakah kamu yakin ingin menghapus barang ini? Barang akan hilang dari daftar produk, tetapi riwayat transaksi tetap tersimpan."
     );
 
     if (!confirmed) return;
 
     const { error } = await supabase
       .from("products")
-      .delete()
+      .update({ is_deleted: true })
       .eq("id", id);
 
     if (error) {
@@ -215,12 +232,11 @@ export default function ProductsPage() {
       return;
     }
 
-    alert("Produk berhasil dihapus!");
+    alert("Produk berhasil dihapus dari daftar!");
 
     await loadProducts();
   };
 
-  // Format harga rupiah
   const rupiah = (value: number) =>
     new Intl.NumberFormat("id-ID", {
       style: "currency",
@@ -230,8 +246,16 @@ export default function ProductsPage() {
 
   return (
     <main className="min-h-screen bg-slate-50 p-5 md:p-8 text-slate-800">
+      <div className="mb-6">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-blue-600 transition"
+        >
+          <ArrowLeft size={16} />
+          Kembali ke Dashboard
+        </Link>
+      </div>
 
-      {/* HEADER */}
       <header className="flex flex-wrap justify-between items-center gap-4 mb-8">
         <div>
           <h1 className="text-2xl font-bold">Data Barang</h1>
@@ -249,7 +273,6 @@ export default function ProductsPage() {
         </button>
       </header>
 
-      {/* STATISTICS */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-7">
         <div className="bg-white border border-slate-200 rounded-2xl p-5">
           <div className="flex justify-between">
@@ -282,7 +305,6 @@ export default function ProductsPage() {
         </div>
       </div>
 
-      {/* TABLE */}
       <section className="bg-white rounded-2xl border border-slate-200 shadow-sm">
         <div className="p-5 flex flex-wrap gap-3 justify-between items-center">
           <div>
@@ -347,8 +369,7 @@ export default function ProductsPage() {
               ) : (
                 <>
                   {filteredProducts.map((product) => {
-                    const isLow =
-                      product.quantity <= product.minStock;
+                    const isLow = product.quantity <= product.minStock;
 
                     return (
                       <tr
@@ -358,23 +379,18 @@ export default function ProductsPage() {
                         <td className="px-5 py-4 font-semibold">
                           {product.name}
                         </td>
-
                         <td className="px-5 py-4 text-slate-500">
                           {product.sku}
                         </td>
-
                         <td className="px-5 py-4">
                           {product.category}
                         </td>
-
                         <td className="px-5 py-4 font-semibold">
                           {product.quantity} {product.unit}
                         </td>
-
                         <td className="px-5 py-4">
                           {rupiah(product.price)}
                         </td>
-
                         <td className="px-5 py-4">
                           <span
                             className={`px-3 py-1 rounded-full text-xs font-medium ${
@@ -386,7 +402,6 @@ export default function ProductsPage() {
                             {isLow ? "Stok Menipis" : "Tersedia"}
                           </span>
                         </td>
-
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-2">
                             <button
@@ -396,7 +411,6 @@ export default function ProductsPage() {
                             >
                               <Pencil size={17} />
                             </button>
-
                             <button
                               onClick={() => deleteProduct(product.id)}
                               title="Hapus"
@@ -433,11 +447,9 @@ export default function ProductsPage() {
         </div>
       </section>
 
-      {/* ADD / EDIT MODAL */}
       {showModal && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-xl">
-
             <div className="p-5 border-b flex justify-between items-center">
               <div>
                 <h2 className="font-bold text-lg">
@@ -459,12 +471,10 @@ export default function ProductsPage() {
             </div>
 
             <form onSubmit={saveProduct} className="p-5 space-y-4">
-
               <div>
                 <label className="block text-sm font-medium mb-2">
                   SKU / Kode Barang
                 </label>
-
                 <div className="relative">
                   <Barcode
                     size={18}
@@ -474,7 +484,10 @@ export default function ProductsPage() {
                     required
                     value={form.sku}
                     onChange={(e) =>
-                      setForm({ ...form, sku: e.target.value })
+                      setForm((prev) => ({
+                        ...prev,
+                        sku: e.target.value,
+                      }))
                     }
                     className="w-full border rounded-xl py-3 pl-10 pr-3 text-sm outline-none focus:border-blue-500"
                     placeholder="Contoh: BRG007"
@@ -486,12 +499,14 @@ export default function ProductsPage() {
                 <label className="block text-sm font-medium mb-2">
                   Nama Barang
                 </label>
-
                 <input
                   required
                   value={form.name}
                   onChange={(e) =>
-                    setForm({ ...form, name: e.target.value })
+                    setForm((prev) => ({
+                      ...prev,
+                      name: e.target.value,
+                    }))
                   }
                   className="w-full border rounded-xl p-3 text-sm outline-none focus:border-blue-500"
                   placeholder="Masukkan nama barang"
@@ -503,11 +518,13 @@ export default function ProductsPage() {
                   <label className="block text-sm font-medium mb-2">
                     Kategori
                   </label>
-
                   <select
                     value={form.category}
                     onChange={(e) =>
-                      setForm({ ...form, category: e.target.value })
+                      setForm((prev) => ({
+                        ...prev,
+                        category: e.target.value,
+                      }))
                     }
                     className="w-full border rounded-xl p-3 text-sm bg-white"
                   >
@@ -522,11 +539,13 @@ export default function ProductsPage() {
                   <label className="block text-sm font-medium mb-2">
                     Satuan
                   </label>
-
                   <select
                     value={form.unit}
                     onChange={(e) =>
-                      setForm({ ...form, unit: e.target.value })
+                      setForm((prev) => ({
+                        ...prev,
+                        unit: e.target.value,
+                      }))
                     }
                     className="w-full border rounded-xl p-3 text-sm bg-white"
                   >
@@ -545,17 +564,25 @@ export default function ProductsPage() {
                   <label className="block text-sm font-medium mb-2">
                     Stok
                   </label>
-
                   <input
                     type="number"
                     min="0"
+                    step="1"
                     required
                     value={form.quantity}
+                    onFocus={(e) => {
+                      if (e.currentTarget.value === "0") {
+                        setForm((prev) => ({
+                          ...prev,
+                          quantity: "",
+                        }));
+                      }
+                    }}
                     onChange={(e) =>
-                      setForm({
-                        ...form,
-                        quantity: Number(e.target.value),
-                      })
+                      setForm((prev) => ({
+                        ...prev,
+                        quantity: e.target.value,
+                      }))
                     }
                     className="w-full border rounded-xl p-3 text-sm"
                   />
@@ -565,17 +592,25 @@ export default function ProductsPage() {
                   <label className="block text-sm font-medium mb-2">
                     Min. Stok
                   </label>
-
                   <input
                     type="number"
                     min="0"
+                    step="1"
                     required
                     value={form.minStock}
+                    onFocus={(e) => {
+                      if (e.currentTarget.value === "0") {
+                        setForm((prev) => ({
+                          ...prev,
+                          minStock: "",
+                        }));
+                      }
+                    }}
                     onChange={(e) =>
-                      setForm({
-                        ...form,
-                        minStock: Number(e.target.value),
-                      })
+                      setForm((prev) => ({
+                        ...prev,
+                        minStock: e.target.value,
+                      }))
                     }
                     className="w-full border rounded-xl p-3 text-sm"
                   />
@@ -585,17 +620,24 @@ export default function ProductsPage() {
                   <label className="block text-sm font-medium mb-2">
                     Harga
                   </label>
-
                   <input
                     type="number"
                     min="0"
                     required
                     value={form.price}
+                    onFocus={(e) => {
+                      if (e.currentTarget.value === "0") {
+                        setForm((prev) => ({
+                          ...prev,
+                          price: "",
+                        }));
+                      }
+                    }}
                     onChange={(e) =>
-                      setForm({
-                        ...form,
-                        price: Number(e.target.value),
-                      })
+                      setForm((prev) => ({
+                        ...prev,
+                        price: e.target.value,
+                      }))
                     }
                     className="w-full border rounded-xl p-3 text-sm"
                   />
@@ -624,12 +666,10 @@ export default function ProductsPage() {
                       : "Simpan Barang"}
                 </button>
               </div>
-
             </form>
           </div>
         </div>
       )}
-
     </main>
   );
 }
