@@ -15,7 +15,6 @@ import {
   Search,
   Bell,
   AlertTriangle,
-  ScanLine,
   LogOut,
 } from "lucide-react";
 
@@ -531,23 +530,6 @@ export default function Dashboard() {
             </table>
           </div>
         </section>
-
-        <div className="mt-7 bg-blue-600 text-white rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h3 className="text-lg font-bold">Inventory Scanner</h3>
-            <p className="text-sm text-blue-100 mt-1">
-              Scan barcode untuk memproses barang gudang.
-            </p>
-          </div>
-
-          <Link
-            href="/products"
-            className="bg-white text-blue-700 px-5 py-3 rounded-xl font-semibold flex items-center gap-2"
-          >
-            <ScanLine size={19} />
-            Lihat Barang
-          </Link>
-        </div>
       </main>
     </div>
   );
